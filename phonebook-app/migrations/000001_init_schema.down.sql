@@ -1,0 +1,5 @@
+DROP TABLE main CASCADE;
+DROP TABLE name_;
+DROP TABLE fam;
+DROP TABLE otc;
+DROP TABLE street;

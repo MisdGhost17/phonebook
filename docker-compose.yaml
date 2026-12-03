@@ -1,0 +1,48 @@
+services:
+  phonebook-postgres:
+    image: postgres:18.1-bookworm
+    container_name: phonebook-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-test-user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-test-user-password}
+      POSTGRES_DB: ${POSTGRES_DB:-phonebook}
+    volumes:
+      - ./phonebook-app/out/pgdata:/var/lib/postgresql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  phonebook-postgres-migrate:
+    image: migrate/migrate:4
+    volumes:
+      - ./phonebook-app/migrations:/migrations
+    depends_on:
+      phonebook-postgres:
+        condition: service_healthy
+    command:
+      [
+        "-path",
+        "/migrations",
+        "-database",
+        "postgres://${POSTGRES_USER:-test-user}:${POSTGRES_PASSWORD:-test-user-password}@phonebook-postgres:5432/${POSTGRES_DB:-phonebook}?sslmode=disable",
+        "up",
+      ]
+  phonebook-app:
+    build:
+      context: .
+      dockerfile: phonebook-app/cmd/phonebook/Dockerfile
+    container_name: phonebook
+    environment:
+      HTTP_ADDR: :5050
+      DATABASE_URL: postgres://${POSTGRES_USER:-test-user}:${POSTGRES_PASSWORD:-test-user-password}@phonebook-postgres:5432/${POSTGRES_DB:-phonebook}?sslmode=disable
+      LOGGER_FOLDER: /app/out/logs
+    volumes:
+      - ./phonebook-app/out/logs:/app/out/logs
+    ports:
+      - "5050:5050"
+    depends_on:
+      phonebook-postgres-migrate:
+        condition: service_completed_successfully
